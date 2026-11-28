@@ -152,6 +152,105 @@ export const INDICATORS = [
   { name: 'Panjang garis pantai', category: 'Wilayah', value: '±99.093 km', year: 2024, source: 'BIG' },
 ];
 
+// ---- Set angka 2025 (berstempel per angka; dirender dari daftar ini) ----
+// label, nilai tampil, stempel sumber+tahun. Urutan = urutan tampil.
+export const HEADLINE = [
+  { label: 'Penduduk', value: '284,67 jt jiwa', stamp: 'SUPAS 2025 · BPS' },
+  { label: 'Pertumbuhan penduduk', value: '1,08% per tahun', stamp: 'SUPAS 2025 · BPS' },
+  { label: 'Penduduk Pulau Jawa', value: '158,41 jt jiwa', stamp: 'SUPAS 2025 · BPS' },
+  { label: 'Pangsa penduduk Jawa', value: '55,65% dari nasional', stamp: 'SUPAS 2025 · BPS' },
+  { label: 'Usia produktif (15–64 th)', value: '68,94% penduduk', stamp: 'SUPAS 2025 · BPS' },
+  { label: 'Rasio ketergantungan', value: '45,05', stamp: 'SUPAS 2025 · BPS' },
+  { label: 'Total fertility rate', value: '2,13 anak per perempuan', stamp: 'SUPAS 2025 · BPS' },
+  { label: 'Penduduk lansia (60 th+)', value: '11,97% penduduk', stamp: 'SUPAS 2025 · BPS' },
+  { label: 'PDB', value: 'US$1.445,6 miliar', stamp: 'World Bank 2025' },
+  { label: 'PDB per kapita', value: 'US$5.060', stamp: 'World Bank 2025' },
+  { label: 'Pertumbuhan PDB', value: '5,11%', stamp: 'BPS 2025' },
+  { label: 'Inflasi', value: '1,9%', stamp: 'BPS 2025' },
+  { label: 'Penduduk bekerja', value: '147,91 jt orang', stamp: 'BPS · Nov 2025' },
+  { label: 'Angkatan kerja', value: '155,27 jt orang', stamp: 'BPS · Nov 2025' },
+  { label: 'Pengangguran terbuka (TPT)', value: '4,74%', stamp: 'BPS · Nov 2025' },
+  { label: 'Penganggur', value: '7,35 jt orang', stamp: 'BPS · Nov 2025' },
+  { label: 'Pekerja penuh waktu', value: '67,94% pekerja', stamp: 'BPS · Nov 2025' },
+  { label: 'Tingkat kemiskinan', value: '8,25%', stamp: 'BPS · Sep 2025' },
+  { label: 'Penduduk miskin', value: '23,36 jt jiwa', stamp: 'BPS · Sep 2025' },
+  { label: 'Garis kemiskinan', value: 'Rp641.443 per kapita per bulan', stamp: 'BPS · Sep 2025' },
+  { label: 'Angka harapan hidup', value: '71,3 tahun', stamp: 'World Bank 2024' },
+  { label: 'Penduduk perkotaan', value: '59,4%', stamp: 'World Bank 2025' },
+  { label: 'Indeks Gini', value: '0,344', stamp: 'World Bank 2025' },
+];
+
+// Struktur PDB menurut lapangan usaha, triwulan IV 2025 (persen, BPS).
+export const GDP_SHARE_2025 = [
+  { label: 'Industri pengolahan', value: 19.20 },
+  { label: 'Perdagangan', value: 13.24 },
+  { label: 'Pertanian', value: 11.56 },
+  { label: 'Konstruksi', value: 10.16 },
+  { label: 'Pertambangan', value: 8.93 },
+];
+
+// Perdagangan luar negeri & cadangan devisa 2024 (BPS & Bank Indonesia).
+export const TRADE = [
+  { label: 'Ekspor barang', value: 'US$264,7 miliar', stamp: 'BPS 2024' },
+  { label: 'Impor barang', value: 'US$233,7 miliar', stamp: 'BPS 2024' },
+  { label: 'Neraca perdagangan', value: 'Surplus US$31,0 miliar', stamp: 'BPS 2024' },
+  { label: 'Cadangan devisa', value: 'US$155,7 miliar', stamp: 'Bank Indonesia 2024' },
+];
+
+// Rantai inflasi Desember-ke-Desember BPS (%) — satu-satunya seri untuk
+// Rebaser IHK. 2015–2018 perpanjangan resmi BPS, 2019–2024 seri BPS yang sama
+// dengan SERIES.inflation, 2025 angka tahunan BPS. Tanpa campuran sumber.
+export const REBASER = {
+  years: [2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025],
+  inflation: [3.35, 3.02, 3.61, 3.13, 2.72, 1.68, 1.87, 5.51, 2.61, 1.57, 1.90],
+  stamp: 'IHK Desember · BPS',
+};
+
+// Faktor kumulatif: nilai Rp tahun `from` dinyatakan dalam Rp tahun `to`.
+// Memakai inflasi Desember tahun-tahun di antara keduanya (from+1 .. to).
+export function rebaseFactor(from, to) {
+  if (from === to) return 1;
+  const [a, b] = from < to ? [from, to] : [to, from];
+  let f = 1;
+  for (let y = a + 1; y <= b; y++) {
+    const i = REBASER.years.indexOf(y);
+    if (i === -1) return null;
+    f *= 1 + REBASER.inflation[i] / 100;
+  }
+  return from < to ? f : 1 / f;
+}
+
+// Posisi ubin peta skematik 38 provinsi: [kolom, baris] pada grid 16x7.
+// Peta skematik — posisi meniru letak geografis secara kasar, bukan peta ukur.
+export const TILE_POS = {
+  'Aceh': [0, 0], 'Sumatera Utara': [1, 1], 'Sumatera Barat': [1, 2], 'Riau': [2, 1],
+  'Kepulauan Riau': [3, 0], 'Jambi': [2, 2], 'Sumatera Selatan': [3, 3], 'Kep. Bangka Belitung': [4, 2],
+  'Bengkulu': [1, 3], 'Lampung': [3, 4],
+  'Kalimantan Barat': [5, 2], 'Kalimantan Tengah': [6, 3], 'Kalimantan Selatan': [7, 4],
+  'Kalimantan Timur': [8, 2], 'Kalimantan Utara': [8, 1],
+  'Banten': [4, 5], 'DKI Jakarta': [5, 5], 'Jawa Barat': [6, 5], 'Jawa Tengah': [7, 5],
+  'DI Yogyakarta': [7, 6], 'Jawa Timur': [8, 5],
+  'Bali': [9, 5], 'Nusa Tenggara Barat': [10, 5], 'Nusa Tenggara Timur': [11, 6],
+  'Sulawesi Utara': [11, 1], 'Gorontalo': [10, 1], 'Sulawesi Tengah': [10, 2], 'Sulawesi Barat': [9, 3],
+  'Sulawesi Selatan': [10, 4], 'Sulawesi Tenggara': [11, 3],
+  'Maluku Utara': [12, 1], 'Maluku': [12, 3],
+  'Papua Barat Daya': [13, 1], 'Papua Barat': [14, 1], 'Papua Tengah': [14, 2], 'Papua': [15, 2],
+  'Papua Pegunungan': [15, 3], 'Papua Selatan': [15, 4],
+};
+
+export const TILE_CODE = {
+  'Aceh': 'ACE', 'Sumatera Utara': 'SUT', 'Sumatera Barat': 'SBA', 'Riau': 'RIA',
+  'Kepulauan Riau': 'KRI', 'Jambi': 'JBI', 'Sumatera Selatan': 'SSL', 'Kep. Bangka Belitung': 'BBL',
+  'Bengkulu': 'BKL', 'Lampung': 'LPG', 'Kalimantan Barat': 'KLB', 'Kalimantan Tengah': 'KLT',
+  'Kalimantan Selatan': 'KLS', 'Kalimantan Timur': 'KLM', 'Kalimantan Utara': 'KLU',
+  'Banten': 'BTN', 'DKI Jakarta': 'JKT', 'Jawa Barat': 'JBR', 'Jawa Tengah': 'JTG',
+  'DI Yogyakarta': 'DIY', 'Jawa Timur': 'JTM', 'Bali': 'BAL', 'Nusa Tenggara Barat': 'NTB',
+  'Nusa Tenggara Timur': 'NTT', 'Sulawesi Utara': 'SLU', 'Gorontalo': 'GTO', 'Sulawesi Tengah': 'SLT',
+  'Sulawesi Barat': 'SLB', 'Sulawesi Selatan': 'SLS', 'Sulawesi Tenggara': 'SLR',
+  'Maluku Utara': 'MLU', 'Maluku': 'MLK', 'Papua Barat Daya': 'PBD', 'Papua Barat': 'PBA',
+  'Papua Tengah': 'PTG', 'Papua': 'PAP', 'Papua Pegunungan': 'PPG', 'Papua Selatan': 'PSL',
+};
+
 export const CATEGORIES = ['Semua', 'Kependudukan', 'Ekonomi', 'Sosial', 'Kesehatan', 'Pendidikan', 'Wilayah'];
 
 // Format angka Indonesia: pemisah ribuan titik, desimal koma.

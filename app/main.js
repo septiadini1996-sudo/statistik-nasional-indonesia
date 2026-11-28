@@ -1,16 +1,25 @@
-// Router dan interaksi: perutean hash, filter provinsi, pencarian indikator.
-// Semua interaksi berjalan lokal di browser; tidak ada permintaan jaringan.
-import { PROVINCES, INDICATORS, CATEGORIES, fmt } from './data.js';
-import { renderDashboard, renderProvinces, renderIndicators, renderEconomy, renderAbout } from './views.js';
+// Router dan interaksi: perutean hash, peta ubin, piramida, rebaser,
+// filter provinsi, pencarian indikator. Semua berjalan lokal; tanpa jaringan.
+import { PROVINCES, INDICATORS, CATEGORIES, REBASER, rebaseFactor, fmt } from './data.js';
+import {
+  renderOverview, renderPenduduk, renderEkonomi, renderAsean, renderRebaser,
+  renderSeri, renderProvinces, renderIndicators, renderSumber, renderAbout,
+  tileMap, detailPanel, pyramidFigure,
+} from './views.js';
 
 const app = document.getElementById('app');
-const navLinks = [...document.querySelectorAll('.main-nav a')];
+const navLinks = [...document.querySelectorAll('.main-nav a, .bottom-nav a')];
 
 const ROUTES = {
-  '/': { render: renderDashboard, title: 'Beranda' },
+  '/': { render: renderOverview, title: 'Beranda' },
+  '/penduduk': { render: renderPenduduk, title: 'Penduduk' },
+  '/ekonomi': { render: renderEkonomi, title: 'Ekonomi' },
+  '/asean': { render: renderAsean, title: 'ASEAN-6' },
+  '/rebaser': { render: renderRebaser, title: 'Rebaser IHK' },
   '/provinsi': { render: renderProvinces, title: 'Provinsi' },
   '/indikator': { render: renderIndicators, title: 'Katalog Indikator' },
-  '/ekonomi': { render: renderEconomy, title: 'Ekonomi' },
+  '/seri': { render: renderSeri, title: 'Seri Panjang' },
+  '/sumber': { render: renderSumber, title: 'Sumber & Metode' },
   '/tentang': { render: renderAbout, title: 'Tentang' },
 };
 
@@ -27,24 +36,81 @@ function render() {
   for (const a of navLinks) a.classList.toggle('active', a.getAttribute('href') === `#${path}`);
   document.title = `${route.title} — Statistik Indonesia`;
   window.scrollTo(0, 0);
+  if (path === '/') initOverview();
+  if (path === '/penduduk') initPenduduk();
+  if (path === '/rebaser') initRebaser();
   if (path === '/provinsi') initProvinces();
   if (path === '/indikator') initIndicators(query);
-  if (path === '/') initDashboard();
 }
 
-// ---- Beranda: pencarian hero ----
-function initDashboard() {
-  const form = document.getElementById('hero-search');
-  if (!form) return;
+// ---- Overview: chip metrik, ubin peta, panel detail ----
+let ovMetric = 'population';
+let ovProvince = 'DKI Jakarta';
+
+function bindTiles() {
+  for (const t of document.querySelectorAll('#tilemap .tile')) {
+    t.addEventListener('click', () => {
+      ovProvince = t.dataset.prov;
+      for (const x of document.querySelectorAll('#tilemap .tile')) x.classList.toggle('tile-sel', x.dataset.prov === ovProvince);
+      document.getElementById('ov-detail').innerHTML = detailPanel(ovProvince);
+    });
+  }
+}
+
+function initOverview() {
+  for (const chip of document.querySelectorAll('#metric-chips button')) {
+    chip.addEventListener('click', () => {
+      ovMetric = chip.dataset.metric;
+      for (const c of document.querySelectorAll('#metric-chips button')) c.classList.toggle('active', c === chip);
+      document.getElementById('map-holder').innerHTML = tileMap(ovMetric);
+      bindTiles();
+    });
+  }
+  bindTiles();
+}
+
+// ---- Penduduk: toggle piramida ----
+function initPenduduk() {
+  for (const b of document.querySelectorAll('#pyr-toggle button')) {
+    b.addEventListener('click', () => {
+      for (const x of document.querySelectorAll('#pyr-toggle button')) x.classList.toggle('active', x === b);
+      document.getElementById('pyr-holder').innerHTML = pyramidFigure(b.dataset.pyr);
+    });
+  }
+}
+
+// ---- Rebaser IHK ----
+function initRebaser() {
+  const form = document.getElementById('rebase-form');
+  const fromSel = document.getElementById('rb-from');
+  const toSel = document.getElementById('rb-to');
+  fromSel.value = '2015';
+  toSel.value = '2025';
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    const q = document.getElementById('hero-q').value.trim();
-    location.hash = `#/indikator${q ? `?q=${encodeURIComponent(q)}` : ''}`;
+    const amount = Number(document.getElementById('rb-amount').value);
+    const from = Number(fromSel.value);
+    const to = Number(toSel.value);
+    const f = rebaseFactor(from, to);
+    const out = document.getElementById('rb-result');
+    if (!Number.isFinite(amount) || f === null) {
+      out.textContent = 'Periksa kembali isian formulirnya.';
+      return;
+    }
+    out.innerHTML = `Rp${fmt(amount)} (${from}) = <strong>Rp${fmt(Math.round(amount * f))} (${to})</strong> — faktor ${fmt(f, 3)}&times; · ${REBASER.stamp}`;
   });
 }
 
 // ---- Provinsi: filter, cari, urut, detail ----
 let provSort = 'population-desc';
+
+function provinceRowsHtml(list) {
+  return list.map((p) => `<tr data-province="${p.name}">
+    <td class="prov-name">${p.name}</td><td>${p.island}</td>
+    <td class="num">${fmt(p.population)}</td><td class="num">Rp${fmt(p.grdpPc, 1)} jt</td>
+    <td class="num">${fmt(p.poverty, 1)}%</td><td class="num">${fmt(p.hdi, 2)}</td>
+    <td class="num">${fmt(p.unemployment, 1)}%</td></tr>`).join('');
+}
 
 function applyProvinceFilters() {
   const island = document.getElementById('f-island').value;
@@ -57,11 +123,7 @@ function applyProvinceFilters() {
     return dir === 'desc' ? b[key] - a[key] : a[key] - b[key];
   });
   const body = document.getElementById('prov-body');
-  body.innerHTML = list.map((p) => `<tr data-province="${p.name}">
-    <td class="prov-name">${p.name}</td><td>${p.island}</td>
-    <td class="num">${fmt(p.population)}</td><td class="num">Rp${fmt(p.grdpPc, 1)} jt</td>
-    <td class="num">${fmt(p.poverty, 1)}%</td><td class="num">${fmt(p.hdi, 2)}</td>
-    <td class="num">${fmt(p.unemployment, 1)}%</td></tr>`).join('')
+  body.innerHTML = provinceRowsHtml(list)
     || `<tr><td colspan="7" class="empty">Tidak ada provinsi yang cocok dengan filter ini.</td></tr>`;
   document.getElementById('prov-count').textContent = `Menampilkan ${list.length} dari 38 provinsi.`;
   bindProvinceRows();
